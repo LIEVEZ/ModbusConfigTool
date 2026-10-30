@@ -125,6 +125,8 @@ private slots:
         ProjectDocument document = ProjectFactory::createEmpty();
         const QString portId = document.ports.first().id;
         document.ports.first().profile.tcpPort = 15020;
+        document.registers.append(
+            ProjectFactory::createRegister(document.groups.first().id, 1));
         RuntimeService service;
         QSignalSpy spy(&service, &RuntimeService::portStateChanged);
 
@@ -162,6 +164,7 @@ private slots:
         holding.registerCount = 4; // 100-103
         RegisterPoint input = ProjectFactory::createRegister(groupA.id, 200);
         input.storageType = StorageType::Input; // 输入寄存器
+        input.readFunctionCode = 0x04;          // 运行时按功能码推导存储区
         RegisterPoint otherGroup = ProjectFactory::createRegister(groupB.id, 300);
         document.registers = {holding, input, otherGroup};
 

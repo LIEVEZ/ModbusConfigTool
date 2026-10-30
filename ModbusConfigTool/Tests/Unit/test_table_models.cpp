@@ -11,16 +11,16 @@ class TableModelsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void exposesFourteenConfigurationColumns()
+    void exposesTwentyConfigurationColumns()
     {
         ProjectDocument document = ProjectFactory::createEmpty();
         document.registers.append(ProjectFactory::createRegister(document.groups.first().id, 12));
         RegisterTableModel model;
         model.setDocument(&document);
 
-        QCOMPARE(model.columnCount(), 14);
+        QCOMPARE(model.columnCount(), 20);
         QCOMPARE(model.rowCount(), 1);
-        QCOMPARE(model.headerData(8, Qt::Horizontal, Qt::DisplayRole).toString(), QStringLiteral("协议键"));
+        QCOMPARE(model.headerData(14, Qt::Horizontal, Qt::DisplayRole).toString(), QStringLiteral("协议键"));
     }
 
     void filtersByName()

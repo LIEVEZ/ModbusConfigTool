@@ -5,6 +5,7 @@ build/
 Build/
 build-*/
 bin/
+dist/
 debug/
 release/
 Debug/

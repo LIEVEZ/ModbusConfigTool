@@ -1,10 +1,12 @@
 <#
 .SYNOPSIS
-    收集 Release 可执行文件的 Qt / MinGW 运行库，生成 dist\ModbusConfigTool。
+    Collect Qt / MinGW runtime libraries for the Release executable.
 .PARAMETER QtDir
-    Qt 安装目录（包含 bin\windeployqt.exe）。默认读取 QT_DIR，未设置时从 PATH 中的 qmake 推断。
+    Qt installation directory (contains bin\windeployqt.exe). Defaults to QT_DIR,
+    or is inferred from qmake on PATH.
 .PARAMETER MingwDir
-    MinGW 安装目录（包含 bin\libgcc_s_seh-1.dll）。默认读取 MINGW_DIR，仅在 windeployqt 失败时用于回退复制。
+    MinGW installation directory (contains bin\libgcc_s_seh-1.dll). Defaults to
+    MINGW_DIR and is only used as a fallback when windeployqt fails.
 #>
 param(
     [string]$QtDir = $env:QT_DIR,
@@ -21,7 +23,7 @@ if (-not $QtDir) {
     }
 }
 if (-not $QtDir) {
-    throw '未找到 Qt：请设置 QT_DIR 环境变量，或将 qmake 加入 PATH。'
+    throw 'Qt not found: set QT_DIR or add qmake to PATH.'
 }
 $QtDir = $QtDir.Trim()
 
@@ -31,7 +33,7 @@ $sourceCandidates = @(
 )
 $sourceExe = $sourceCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $sourceExe) {
-    throw "未找到 Release 可执行文件，请先完成构建：$($sourceCandidates -join ' 或 ')"
+    throw "Release executable not found. Build the project first: $($sourceCandidates -join ' or ')"
 }
 
 $destination = Join-Path $projectRoot 'dist\ModbusConfigTool'
@@ -40,12 +42,12 @@ Copy-Item -LiteralPath $sourceExe -Destination $destination -Force
 
 $deployTool = Join-Path $QtDir 'bin\windeployqt.exe'
 if (-not (Test-Path -LiteralPath $deployTool)) {
-    throw "未找到 windeployqt：$deployTool"
+    throw "windeployqt not found: $deployTool"
 }
 
 & $deployTool --release --compiler-runtime (Join-Path $destination 'ModbusConfigTool.exe')
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning 'windeployqt 执行失败，尝试手动复制运行库。'
+    Write-Warning 'windeployqt failed; copying runtime libraries manually.'
     $qtLibraries = @(
         'Qt5Core.dll',
         'Qt5Gui.dll',

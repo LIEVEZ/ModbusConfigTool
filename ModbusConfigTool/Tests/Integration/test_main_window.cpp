@@ -66,21 +66,19 @@ private slots:
     }
 
 
-    void containsConnectionAndHelpMenus()
+    void containsPortAndHelpActions()
     {
         MainWindow window;
         window.show();
         QTest::qWait(20);
 
-        auto *connectionMenu = window.findChild<QMenu *>(QStringLiteral("connectionConfigMenu"));
+        auto *commMonitorMenu = window.findChild<QMenu *>(QStringLiteral("commMonitorMenu"));
         auto *helpMenu = window.findChild<QMenu *>(QStringLiteral("helpMenu"));
-        auto *addPortAction = window.findChild<QAction *>(QStringLiteral("addPortMenuAction"));
-        auto *managePortsAction = window.findChild<QAction *>(QStringLiteral("managePortsMenuAction"));
+        auto *addPortAction = window.findChild<QAction *>(QStringLiteral("addPortToolAction"));
         auto *aboutAction = window.findChild<QAction *>(QStringLiteral("aboutAction"));
-        QVERIFY(connectionMenu);
+        QVERIFY(commMonitorMenu);
         QVERIFY(helpMenu);
         QVERIFY(addPortAction);
-        QVERIFY(managePortsAction);
         QVERIFY(aboutAction);
     }
 
