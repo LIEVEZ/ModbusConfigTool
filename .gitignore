@@ -69,7 +69,6 @@ vcpkg_installed/
 # Local docs / data
 docs/
 .superpowers/
-Scripts/
 *.csv
 
 # App local build dirs
@@ -80,5 +79,9 @@ ModbusConfigTool/.qmake.stash
 ModbusConfigTool/object_script.*
 ModbusConfigTool/*.pro.user
 
-# Ignore entire Tests folder
-ModbusConfigTool/Tests/
+# Tests build outputs (test sources are tracked)
+ModbusConfigTool/Tests/build/
+ModbusConfigTool/Tests/bin/
+ModbusConfigTool/Tests/Makefile*
+ModbusConfigTool/Tests/target_wrapper.*
+ModbusConfigTool/Tests/*.txt

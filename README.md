@@ -156,7 +156,6 @@ ModbusConfigTool/
 │   │   └── Resources/                # QSS 与资源
 │   ├── Tests/                        # 单元/集成测试（构建产物已忽略）
 │   └── build/                        # 编译输出（bin/obj/moc/rcc/ui）
-├── docs/                             # 规格、计划、UI 原型
 ├── setup_env.bat                     # 本机构建环境脚本
 ├── README.md
 ├── README_BUILD.md
@@ -190,11 +189,7 @@ ModbusConfigTool/
 | 文档 | 说明 |
 |------|------|
 | [README_BUILD.md](README_BUILD.md) | 构建、测试、部署与常见问题 |
-| [docs/qt5-replica/README.md](docs/qt5-replica/README.md) | 功能复刻规格总览 |
-| [docs/qt5-replica/01-functional-spec.md](docs/qt5-replica/01-functional-spec.md) | 功能规格 |
-| [docs/qt5-replica/04-modbus-runtime.md](docs/qt5-replica/04-modbus-runtime.md) | TCP/RTU 运行时与寄存器映射 |
-| [docs/superpowers/specs/2026-07-27-comm-monitor-design.md](docs/superpowers/specs/2026-07-27-comm-monitor-design.md) | 通信监控设计 |
-| [docs/ui/current-main-window.html](docs/ui/current-main-window.html) | 主界面参考 |
+| [ModbusConfigTool/README.md](ModbusConfigTool/README.md) | 源码结构与开发约定 |
 
 ---
 

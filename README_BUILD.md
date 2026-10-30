@@ -140,5 +140,4 @@ ModbusConfigTool/
 
 ## 更多信息
 
-- [功能规格](docs/qt5-replica/README.md)
-- [复刻追踪矩阵](docs/qt5-replica/09-replication-matrix.md)
+- [项目说明](README.md)

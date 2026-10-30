@@ -12,7 +12,7 @@ Qt 5.14.2、C++17、Qt Widgets、Qt Serial Bus 实现的 Modbus TCP Server / RTU
 - `Source/Views`：按工作区区域拆分的 Qt Widgets View。
 - `Tests`：Qt Test 单元和集成测试。
 
-所有 `.h`、`.cpp`、`.ui` 和 `.qss` 文件不得超过 800 行。
+新增或修改的 `.h`、`.cpp`、`.ui` 和 `.qss` 文件建议控制在 800 行以内，可用 `Scripts/check_file_lines.ps1` 检查。
 
 ## Release 构建
 
@@ -41,5 +41,7 @@ mingw32-make -j4
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Scripts\package.ps1
 ```
+
+脚本默认读取 `QT_DIR` / `MINGW_DIR` 环境变量；未设置时会尝试从 PATH 中的 `qmake` 推断 Qt 安装目录。
 
 真实 RTU 串口联调需要可用设备或成对虚拟串口，属于硬件验收步骤。
