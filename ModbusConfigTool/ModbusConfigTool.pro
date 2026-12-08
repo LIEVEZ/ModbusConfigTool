@@ -10,6 +10,9 @@ SOURCES += $$files($$PWD/Source/*.cpp, true)
 HEADERS += $$files($$PWD/Source/*.h, true)
 RESOURCES += $$PWD/Source/Resources/Resources.qrc
 
+# Windows 可执行文件图标（资源管理器/任务栏）
+win32: RC_ICONS += $$PWD/Source/Resources/app.ico
+
 # All build outputs go under build/
 DESTDIR = $$PWD/build/bin
 OBJECTS_DIR = $$PWD/build/obj
