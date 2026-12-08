@@ -288,42 +288,61 @@ void MultiSlaveModbusServer::onSerialSilenceTimeout()
     processRtuBuffer();
 }
 
-void MultiSlaveModbusServer::processRtuBuffer()
+QVector<MultiSlaveModbusServer::RtuFrame> MultiSlaveModbusServer::takeRtuFrames(
+    QByteArray &buffer)
 {
-    while (m_rtuBuffer.size() >= 4)
+    QVector<RtuFrame> frames;
+    while (buffer.size() >= 4)
     {
-        const quint8 slaveAddress = quint8(m_rtuBuffer.at(0));
-        const quint8 rawFunction = quint8(m_rtuBuffer.at(1));
+        const quint8 slaveAddress = quint8(buffer.at(0));
+        const quint8 rawFunction = quint8(buffer.at(1));
         const QModbusPdu::FunctionCode functionCode =
             QModbusPdu::FunctionCode(rawFunction & 0x7F);
-        const QModbusRequest probe(functionCode, m_rtuBuffer.mid(2));
+        const QModbusRequest probe(functionCode, buffer.mid(2));
         const int dataSize = QModbusRequest::calculateDataSize(probe);
         if (dataSize < 0)
         {
-            m_rtuBuffer.remove(0, 1);
+            buffer.remove(0, 1);
             continue;
         }
 
         const int frameSize = 2 + dataSize + 2;
-        if (m_rtuBuffer.size() < frameSize)
+        if (buffer.size() < frameSize)
         {
-            return;
+            break;
         }
 
-        const QByteArray frame = m_rtuBuffer.left(frameSize);
-        m_rtuBuffer.remove(0, frameSize);
+        const QByteArray frame = buffer.left(frameSize);
 
         const quint16 gotCrc = quint16(quint8(frame.at(frameSize - 2)))
             | (quint16(quint8(frame.at(frameSize - 1))) << 8);
         const quint16 calcCrc = crc16(frame.constData(), frameSize - 2);
         if (gotCrc != calcCrc)
         {
+            // 只丢 1 字节滑动重找帧头：回显等杂散字节会让报文整体错位，
+            // 按整帧丢弃会残留字节，导致后续报文永久解析失败直到重开串口。
+            buffer.remove(0, 1);
             continue;
         }
+        buffer.remove(0, frameSize);
 
-        const QModbusRequest request(functionCode, frame.mid(2, dataSize));
+        RtuFrame parsed;
+        parsed.slaveAddress = slaveAddress;
+        parsed.functionCode = functionCode;
+        parsed.data = frame.mid(2, dataSize);
+        frames.append(parsed);
+    }
+    return frames;
+}
+
+void MultiSlaveModbusServer::processRtuBuffer()
+{
+    const QVector<RtuFrame> frames = takeRtuFrames(m_rtuBuffer);
+    for (const RtuFrame &frame : frames)
+    {
+        const QModbusRequest request(frame.functionCode, frame.data);
         QModbusResponse response;
-        if (!dispatchRequest(slaveAddress, request, &response))
+        if (!dispatchRequest(frame.slaveAddress, request, &response))
         {
             continue;
         }
@@ -331,7 +350,7 @@ void MultiSlaveModbusServer::processRtuBuffer()
         {
             return;
         }
-        m_serial->write(buildRtuAdu(slaveAddress, response));
+        m_serial->write(buildRtuAdu(frame.slaveAddress, response));
     }
 }
 

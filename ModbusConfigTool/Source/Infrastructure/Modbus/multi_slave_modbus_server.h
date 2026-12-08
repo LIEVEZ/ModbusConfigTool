@@ -10,6 +10,7 @@
 #include <QModbusDataUnit>
 #include <QModbusPdu>
 #include <QObject>
+#include <QVector>
 
 class QSerialPort;
 class QTcpServer;
@@ -31,6 +32,18 @@ public:
     void stop();
     bool isRunning() const { return m_running; }
     QString errorString() const { return m_errorString; }
+
+    struct RtuFrame
+    {
+        quint8 slaveAddress = 0;
+        QModbusPdu::FunctionCode functionCode = QModbusPdu::Invalid;
+        QByteArray data; // PDU 数据区，不含从站地址、功能码与 CRC
+    };
+
+    // 从接收缓冲中取出所有 CRC 校验通过的帧，未成帧的尾部保留在 buffer 中。
+    // CRC 失败时只丢 1 字节滑动重找帧头：半双工适配器回显等杂散字节会让
+    // 报文整体错位，按整帧丢弃会导致后续报文永久解析失败。
+    static QVector<RtuFrame> takeRtuFrames(QByteArray &buffer);
 
 signals:
     void dataWritten(quint8 slaveAddress, QModbusDataUnit::RegisterType table, int address, int size);
