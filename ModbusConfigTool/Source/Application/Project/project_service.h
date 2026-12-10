@@ -31,6 +31,7 @@ public:
     void removeRecentFile(const QString &path);
 
 signals:
+    void documentAboutToBeReplaced();
     void documentChanged();
     void dirtyChanged(bool dirty);
     void recentFilesChanged(const QStringList &paths);

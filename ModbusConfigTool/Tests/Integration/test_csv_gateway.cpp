@@ -16,6 +16,47 @@ class CsvGatewayTest : public QObject
     Q_OBJECT
 
 private slots:
+    void validatesMappingBeforeImport_data()
+    {
+        QTest::addColumn<QByteArray>("row");
+        QTest::addColumn<int>("readCode");  // 负数表示该行应被拒绝
+        QTest::newRow("input-without-read") << QByteArray("65535,p,UINT16,input,") << 4;
+        QTest::newRow("coil-without-read") << QByteArray("0,p,BOOL,coil,") << 1;
+        QTest::newRow("discrete-without-read") << QByteArray("0,p,BOOL,discrete,") << 2;
+        QTest::newRow("matching-fields") << QByteArray("0,p,UINT16,input,0x04") << 4;
+        QTest::newRow("conflicting-fields") << QByteArray("0,p,UINT16,input,0x03") << -1;
+        QTest::newRow("invalid-storage") << QByteArray("0,p,UINT16,typo,") << -1;
+        QTest::newRow("invalid-read") << QByteArray("0,p,UINT16,input,bad") << -1;
+        QTest::newRow("address-too-large") << QByteArray("65536,p,UINT16,holding,3") << -1;
+        QTest::newRow("range-too-large") << QByteArray("65535,p,UINT32,holding,3") << -1;
+    }
+
+    void validatesMappingBeforeImport()
+    {
+        QFETCH(QByteArray, row);
+        QFETCH(int, readCode);
+        QTemporaryDir directory;
+        QFile file(directory.filePath(QStringLiteral("points.csv")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("address,name,data_type,storage_type,read\n" + row + '\n');
+        file.close();
+
+        const auto imported = CsvRegisterGatewayImpl().importFile(file.fileName(), ProjectFactory::createEmpty());
+        if (readCode < 0)
+        {
+            QVERIFY(!imported.result.success);
+            QVERIFY(imported.result.message.contains(QStringLiteral("2")));
+            return;
+        }
+        QVERIFY2(imported.result.success, qPrintable(imported.result.message));
+        QCOMPARE(imported.registers.size(), 1);
+        QCOMPARE(int(imported.registers.first().readFunctionCode), readCode);
+        if (readCode == 4)
+        {
+            QCOMPARE(imported.registers.first().storageType, StorageType::Input);
+        }
+    }
+
     void exportsAndImportsQuotedText()
     {
         QTemporaryDir directory;

@@ -90,20 +90,17 @@ void MultiSlaveModbusServer::stop()
 
 bool MultiSlaveModbusServer::startTcp(const ServerProfile &profile)
 {
-    m_tcpServer = new QTcpServer(this);
-    connect(m_tcpServer, &QTcpServer::newConnection, this, &MultiSlaveModbusServer::onTcpNewConnection);
-
-    QHostAddress address = QHostAddress::Any;
     const QString host = profile.tcpHost.trimmed();
-    if (!host.isEmpty() && host != QStringLiteral("0.0.0.0"))
+    const QHostAddress address = host.compare(QStringLiteral("localhost"), Qt::CaseInsensitive) == 0
+        ? QHostAddress(QHostAddress::LocalHost) : QHostAddress(host);
+    if (address.isNull())
     {
-        const QHostAddress parsed(host);
-        if (!parsed.isNull())
-        {
-            address = parsed;
-        }
+        m_errorString = QStringLiteral("无效的 TCP 监听地址：%1，请填写 IP 地址或 localhost").arg(host);
+        return false;
     }
 
+    m_tcpServer = new QTcpServer(this);
+    connect(m_tcpServer, &QTcpServer::newConnection, this, &MultiSlaveModbusServer::onTcpNewConnection);
     if (!m_tcpServer->listen(address, profile.tcpPort))
     {
         m_errorString = m_tcpServer->errorString();
@@ -249,22 +246,15 @@ bool MultiSlaveModbusServer::dispatchRequest(quint8 slaveAddress,
     if (!response->isException())
     {
         const auto functionCode = request.functionCode();
-        if (functionCode == QModbusPdu::WriteSingleRegister)
+        const bool coil = functionCode == QModbusPdu::WriteSingleCoil || functionCode == QModbusPdu::WriteMultipleCoils;
+        const bool single = functionCode == QModbusPdu::WriteSingleCoil || functionCode == QModbusPdu::WriteSingleRegister;
+        if (coil || single || functionCode == QModbusPdu::WriteMultipleRegisters)
         {
             quint16 address = 0;
-            quint16 value = 0;
-            request.decodeData(&address, &value);
-            Q_UNUSED(value);
-            emit dataWritten(slaveAddress, QModbusDataUnit::HoldingRegisters, int(address), 1);
-        }
-        else if (functionCode == QModbusPdu::WriteMultipleRegisters)
-        {
-            quint16 address = 0;
-            quint16 count = 0;
-            quint8 byteCount = 0;
-            request.decodeData(&address, &count, &byteCount);
-            Q_UNUSED(byteCount);
-            emit dataWritten(slaveAddress, QModbusDataUnit::HoldingRegisters, int(address), int(count));
+            quint16 valueOrCount = 0;
+            response->decodeData(&address, &valueOrCount);
+            emit dataWritten(slaveAddress, coil ? QModbusDataUnit::Coils : QModbusDataUnit::HoldingRegisters,
+                             int(address), single ? 1 : int(valueOrCount));
         }
     }
     return true;

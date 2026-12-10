@@ -284,7 +284,7 @@ RegisterEditorDialog::RegisterEditorDialog(const RegisterPoint &point,
         }
     });
     connect(m_dataType, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this](int) { refreshDerivedFields(); });
+            this, [this](int) { refreshDerivedFields(); refreshWriteAvailability(); });
     connect(m_storage, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int)
     {
         refreshDerivedFields();
@@ -462,8 +462,10 @@ void RegisterEditorDialog::refreshWriteAvailability()
     StorageType storage = StorageType::Holding;
     storageTypeFromString(m_storage->currentText(), &storage);
     const bool writable = storage == StorageType::Holding || storage == StorageType::Coil;
-    m_manualWriteButton->setEnabled(writable);
-    m_manualWriteButton->setToolTip(writable
-        ? QStringLiteral("将当前值写入设备")
-        : QStringLiteral("input/discrete 存储区不支持写入"));
+    const bool savedType = m_dataType->currentText() == dataTypeToString(m_original.dataType)
+        && storage == m_original.storageType;
+    m_manualWriteButton->setEnabled(writable && savedType);
+    m_manualWriteButton->setToolTip(!writable ? QStringLiteral("input/discrete 存储区不支持写入")
+        : !savedType ? QStringLiteral("请先保存点位类型或存储区变更，再写入当前值")
+                     : QStringLiteral("将当前值写入设备"));
 }

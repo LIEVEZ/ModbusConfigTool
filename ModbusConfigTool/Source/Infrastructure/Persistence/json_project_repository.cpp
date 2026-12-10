@@ -72,13 +72,13 @@ QJsonObject pointToJson(const RegisterPoint &point)
     return object;
 }
 
-RegisterPoint pointFromJson(const QJsonObject &object)
+RegisterPoint pointFromJson(const QJsonObject &object, quint16 address)
 {
     RegisterPoint point;
     point.id = object.value(QStringLiteral("id")).toString();
     point.groupId = object.value(QStringLiteral("groupId")).toString();
     point.slaveAddress = quint8(object.value(QStringLiteral("slaveAddress")).toInt(1));
-    point.address = quint16(object.value(QStringLiteral("address")).toInt());
+    point.address = address;
     point.registerCount = quint16(object.value(QStringLiteral("registerCount")).toInt(1));
     point.name = object.value(QStringLiteral("name")).toString();
     dataTypeFromString(object.value(QStringLiteral("dataType")).toString(), &point.dataType);
@@ -231,7 +231,16 @@ ProjectLoadResult JsonProjectRepository::load(const QString &path) const
 
     for (const QJsonValue &value : root.value(QStringLiteral("registers")).toArray())
     {
-        document.registers.append(pointFromJson(value.toObject()));
+        const QJsonObject point = value.toObject();
+        const int address = point.value(QStringLiteral("address")).toInt(-1);
+        if (address < 0 || address > 65535)
+        {
+            output.result = OperationResult::fail(QStringLiteral("invalid_address"), QStringLiteral("address"),
+                                                  QStringLiteral("第 %1 个点位的地址必须为 0～65535 的整数")
+                                                      .arg(document.registers.size() + 1));
+            return output;
+        }
+        document.registers.append(pointFromJson(point, quint16(address)));
     }
 
     const QJsonObject uiState = root.value(QStringLiteral("uiState")).toObject();

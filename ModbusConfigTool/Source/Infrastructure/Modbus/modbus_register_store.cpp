@@ -9,6 +9,11 @@
 
 namespace
 {
+constexpr int kMaxReadBits = 2000;
+constexpr int kMaxWriteBits = 1968;
+constexpr int kMaxReadWords = 125;
+constexpr int kMaxWriteWords = 123;
+
 QModbusExceptionResponse illegalAddress(QModbusPdu::FunctionCode functionCode)
 {
     return QModbusExceptionResponse(functionCode, QModbusPdu::IllegalDataAddress);
@@ -379,7 +384,8 @@ bool ModbusRegisterStore::read(quint8 slaveAddress,
                                int count,
                                QVector<quint16> *out) const
 {
-    if (!out || count <= 0 || count > 125)
+    const bool bits = table == QModbusDataUnit::Coils || table == QModbusDataUnit::DiscreteInputs;
+    if (!out || count <= 0 || count > (bits ? kMaxReadBits : kMaxReadWords))
     {
         return false;
     }
@@ -400,7 +406,7 @@ bool ModbusRegisterStore::write(quint8 slaveAddress,
                                 int address,
                                 const QVector<quint16> &values)
 {
-    if (values.isEmpty() || values.size() > 123)
+    if (values.isEmpty() || values.size() > (table == QModbusDataUnit::Coils ? kMaxWriteBits : kMaxWriteWords))
     {
         return false;
     }
@@ -444,7 +450,7 @@ QModbusResponse ModbusRegisterStore::processRequest(quint8 slaveAddress, const Q
         quint16 address = 0;
         quint16 count = 0;
         request.decodeData(&address, &count);
-        if (count == 0 || count > 2000)
+        if (count == 0 || count > kMaxReadBits)
         {
             return illegalValue(functionCode);
         }
@@ -485,7 +491,7 @@ QModbusResponse ModbusRegisterStore::processRequest(quint8 slaveAddress, const Q
         quint16 address = 0;
         quint16 count = 0;
         request.decodeData(&address, &count);
-        if (count == 0 || count > 125)
+        if (count == 0 || count > kMaxReadWords)
         {
             return illegalValue(functionCode);
         }
@@ -524,7 +530,7 @@ QModbusResponse ModbusRegisterStore::processRequest(quint8 slaveAddress, const Q
         quint16 count = 0;
         quint8 byteCount = 0;
         request.decodeData(&address, &count, &byteCount);
-        if (count == 0 || count > 123 || byteCount != quint8(count * 2) || request.dataSize() != 5 + byteCount)
+        if (count == 0 || count > kMaxWriteWords || byteCount != quint8(count * 2) || request.dataSize() != 5 + byteCount)
         {
             return illegalValue(functionCode);
         }
@@ -576,7 +582,7 @@ QModbusResponse ModbusRegisterStore::processRequest(quint8 slaveAddress, const Q
         quint8 byteCount = 0;
         request.decodeData(&address, &count, &byteCount);
         const int expectedByteCount = (count + 7) / 8;
-        if (count == 0 || count > 1968 || byteCount != expectedByteCount || request.dataSize() != 5 + byteCount)
+        if (count == 0 || count > kMaxWriteBits || byteCount != expectedByteCount || request.dataSize() != 5 + byteCount)
         {
             return illegalValue(functionCode);
         }

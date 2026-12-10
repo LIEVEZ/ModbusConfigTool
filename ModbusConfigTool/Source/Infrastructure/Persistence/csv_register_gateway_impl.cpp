@@ -237,6 +237,10 @@ CsvImportResult CsvRegisterGatewayImpl::importFile(const QString &path,
     const QStringList quantityAliases = {
         QStringLiteral("register_count"), QStringLiteral("quantity"), QStringLiteral("count")
     };
+    // 下标 0～3 对应读功能码 01～04。
+    const QList<StorageType> readTables = {
+        StorageType::Coil, StorageType::Discrete, StorageType::Holding, StorageType::Input
+    };
     const QStringList readFcAliases = {
         QStringLiteral("read_function_code"), QStringLiteral("read"),
         QStringLiteral("fc_read"), QStringLiteral("function_code")
@@ -388,7 +392,8 @@ CsvImportResult CsvRegisterGatewayImpl::importFile(const QString &path,
         }
 
         uint addressValue = 0;
-        if (!parseUIntFlexible(field(addressAliases), &addressValue))
+        if (!parseUIntFlexible(field(addressAliases), &addressValue)
+            || addressValue > 65536U - expectedCount)
         {
             output.result = OperationResult::fail(
                 QStringLiteral("invalid_address"),
@@ -449,34 +454,31 @@ CsvImportResult CsvRegisterGatewayImpl::importFile(const QString &path,
         {
             point.endian = Endian::BigBcd;
         }
-        if (headers.contains(QStringLiteral("storage_type")))
+        const QString storageText = field({QStringLiteral("storage_type")});
+        if (!storageText.isEmpty() && !storageTypeFromString(storageText, &point.storageType))
         {
-            storageTypeFromString(field({QStringLiteral("storage_type")}), &point.storageType);
+            output.result = OperationResult::fail(QStringLiteral("invalid_storage"), QStringLiteral("storage_type"),
+                                                  QStringLiteral("CSV 第 %1 行存储区无效：%2").arg(rowLine).arg(storageText));
+            return false;
         }
-        if (hasAnyHeader(headers, readFcAliases))
+        const uint tableCode = uint(readTables.indexOf(point.storageType) + 1);
+        uint readCode = tableCode;
+        const QString readText = field(readFcAliases);
+        if (!readText.isEmpty() && (!parseUIntFlexible(readText, &readCode)
+                                    || readCode < 1 || readCode > uint(readTables.size())))
         {
-            uint readCode = 0;
-            if (parseUIntFlexible(field(readFcAliases), &readCode))
-            {
-                point.readFunctionCode = quint8(readCode);
-                if (readCode == 1)
-                {
-                    point.storageType = StorageType::Coil;
-                }
-                else if (readCode == 2)
-                {
-                    point.storageType = StorageType::Discrete;
-                }
-                else if (readCode == 3)
-                {
-                    point.storageType = StorageType::Holding;
-                }
-                else if (readCode == 4)
-                {
-                    point.storageType = StorageType::Input;
-                }
-            }
+            output.result = OperationResult::fail(QStringLiteral("invalid_read_code"), QStringLiteral("read_function_code"),
+                                                  QStringLiteral("CSV 第 %1 行读功能码无效：%2").arg(rowLine).arg(readText));
+            return false;
         }
+        if (!storageText.isEmpty() && readCode != tableCode)
+        {
+            output.result = OperationResult::fail(QStringLiteral("conflicting_read_code"), QStringLiteral("read_function_code"),
+                                                  QStringLiteral("CSV 第 %1 行读功能码与存储区不匹配").arg(rowLine));
+            return false;
+        }
+        point.readFunctionCode = quint8(readCode);
+        point.storageType = readTables.at(int(readCode) - 1);
         // 写码未填时保持为空（0），不默认填 0x06。
         point.writeFunctionCode = 0;
         if (hasAnyHeader(headers, writeFcAliases))

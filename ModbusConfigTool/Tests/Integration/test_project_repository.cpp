@@ -13,6 +13,39 @@ class ProjectRepositoryTest : public QObject
     Q_OBJECT
 
 private slots:
+    void validatesAddressBeforeNarrowing_data()
+    {
+        QTest::addColumn<QByteArray>("address");
+        QTest::addColumn<bool>("valid");
+        QTest::newRow("last-register") << QByteArray("65535") << true;
+        QTest::newRow("overflow") << QByteArray("65536") << false;
+        QTest::newRow("negative") << QByteArray("-1") << false;
+        QTest::newRow("fractional") << QByteArray("1.5") << false;
+    }
+
+    void validatesAddressBeforeNarrowing()
+    {
+        QFETCH(QByteArray, address);
+        QFETCH(bool, valid);
+        QTemporaryDir directory;
+        QFile file(directory.filePath(QStringLiteral("address.mctproj")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"schemaVersion":2,"groups":[{"id":"g","name":"G"}],"registers":[{"id":"p","groupId":"g","address":)"
+                   + address + "}]}");
+        file.close();
+
+        const auto loaded = JsonProjectRepository().load(file.fileName());
+        QCOMPARE(loaded.result.success, valid);
+        if (valid)
+        {
+            QCOMPARE(loaded.document.registers.first().address, quint16(65535));
+        }
+        else
+        {
+            QCOMPARE(loaded.result.field, QStringLiteral("address"));
+        }
+    }
+
     void roundTripsUnsigned64WithoutPrecisionLoss()
     {
         QTemporaryDir directory;

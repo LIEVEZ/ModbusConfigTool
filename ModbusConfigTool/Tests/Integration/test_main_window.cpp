@@ -3,6 +3,9 @@
 #include "Views/Groups/group_card_widget.h"
 #include "Views/Logging/event_log_view.h"
 #include "Views/Main/main_window.h"
+#include "Views/Dialogs/register_editor_dialog.h"
+#include "Domain/Models/project_factory.h"
+#include <QComboBox>
 #include "test_registry.h"
 
 #include <QLabel>
@@ -22,6 +25,35 @@ class MainWindowTest : public QObject
     Q_OBJECT
 
 private slots:
+    void manualWriteRequiresSavedType()
+    {
+        const auto document = ProjectFactory::createEmpty();
+        const auto point = ProjectFactory::createRegister(document.groups.first().id, 0);
+        RegisterEditorDialog dialog(point, document.groups);
+        QPushButton *write = nullptr;
+        for (auto *button : dialog.findChildren<QPushButton *>())
+        {
+            if (button->text() == QStringLiteral("写入当前值"))
+            {
+                write = button;
+            }
+        }
+        QVERIFY(write && write->isEnabled());
+        for (auto *combo : dialog.findChildren<QComboBox *>())
+        {
+            const int wide = combo->findText(dataTypeToString(DataType::UInt32));
+            if (wide >= 0)
+            {
+                combo->setCurrentIndex(wide);
+                QVERIFY(!write->isEnabled());
+                combo->setCurrentText(dataTypeToString(point.dataType));
+                QVERIFY(write->isEnabled());
+                return;
+            }
+        }
+        QFAIL("Data type selector not found");
+    }
+
     void containsGroupCanvasWorkspace()
     {
         MainWindow window;

@@ -97,24 +97,26 @@ void RuntimeService::startPort(const ProjectDocument &document, const QString &p
         runtime.worker = new ModbusRuntimeWorker;
         runtime.worker->moveToThread(runtime.thread);
 
-        connect(runtime.worker, &ModbusRuntimeWorker::started, this,
+        connect(runtime.thread, &QThread::finished, runtime.worker, &QObject::deleteLater);
+        // QThread 对象属于服务线程；销毁旧端口时，同时丢弃投递给它的排队通知。
+        connect(runtime.worker, &ModbusRuntimeWorker::started, runtime.thread,
                 [this, portId]() { setPortState(portId, RuntimeState::Running); });
-        connect(runtime.worker, &ModbusRuntimeWorker::stopped, this,
+        connect(runtime.worker, &ModbusRuntimeWorker::stopped, runtime.thread,
                 [this, portId]() { setPortState(portId, RuntimeState::Idle); });
-        connect(runtime.worker, &ModbusRuntimeWorker::failed, this,
+        connect(runtime.worker, &ModbusRuntimeWorker::failed, runtime.thread,
                 [this, portId](const QString &message, const QString &detail)
         {
             setPortState(portId, RuntimeState::Fault);
             emit portError(portId, message, detail);
         });
-        connect(runtime.worker, &ModbusRuntimeWorker::valueChanged,
-                this, &RuntimeService::valueChanged);
-        connect(runtime.worker, &ModbusRuntimeWorker::diagnostics, this,
+        connect(runtime.worker, &ModbusRuntimeWorker::valueChanged, runtime.thread,
+                [this](const QString &id, const RegisterValue &value) { emit valueChanged(id, value); });
+        connect(runtime.worker, &ModbusRuntimeWorker::diagnostics, runtime.thread,
                 [this, portId](const QString &message)
         {
             emit portDiagnostics(portId, message);
         });
-        connect(runtime.worker, &ModbusRuntimeWorker::frameCaptured, this,
+        connect(runtime.worker, &ModbusRuntimeWorker::frameCaptured, runtime.thread,
                 [this, portId](const CommFrame &frame)
         {
             emit frameCaptured(portId, frame);
@@ -220,7 +222,7 @@ void RuntimeService::stopAll()
     for (const QString &portId : ids)
     {
         PortRuntime runtime = m_ports.value(portId);
-        if (runtime.worker && (runtime.state == RuntimeState::Running || runtime.state == RuntimeState::Starting))
+        if (runtime.worker && runtime.thread->isRunning())
         {
             QMetaObject::invokeMethod(runtime.worker, "stop", Qt::BlockingQueuedConnection);
         }
@@ -258,7 +260,6 @@ void RuntimeService::teardownPort(const QString &portId)
     {
         runtime.thread->quit();
         runtime.thread->wait();
-        delete runtime.worker;
         delete runtime.thread;
     }
     m_ports.remove(portId);

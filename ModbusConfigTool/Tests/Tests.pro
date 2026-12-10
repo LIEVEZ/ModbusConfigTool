@@ -18,6 +18,7 @@ SOURCES += \
     $$PWD/Unit/test_connection_service.cpp \
     $$PWD/Unit/test_connection_port_list_view.cpp \
     $$PWD/Unit/test_comm_monitor_view.cpp \
+    $$PWD/Unit/test_multi_slave_modbus_server.cpp \
     $$PWD/Unit/test_group_card_widget.cpp \
     $$PWD/Unit/test_group_canvas_view.cpp \
     $$PWD/Unit/test_group_register_config_dialog.cpp \

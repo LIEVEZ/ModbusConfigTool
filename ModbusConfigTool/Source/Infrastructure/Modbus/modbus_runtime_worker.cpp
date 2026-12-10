@@ -412,22 +412,25 @@ void ModbusRuntimeWorker::writePoint(const QString &pointId,
         return;
     }
     RegisterPoint point = m_points.value(pointId);
-    const ConversionResult converted = ValueConverter::toRegisters(value, point.endian);
-    if (!converted.result.success)
+    if (point.dataType != value.dataType())
     {
+        emit diagnostics(QStringLiteral("点位「%1」写入类型与运行映射不符，已拒绝").arg(point.name));
+        return;
+    }
+    const ConversionResult converted = ValueConverter::toRegisters(value, point.endian);
+    if (!converted.result.success || converted.registers.size() != point.registerCount)
+    {
+        emit diagnostics(QStringLiteral("点位「%1」无法编码为运行映射要求的 %2 个字")
+                             .arg(point.name).arg(point.registerCount));
         return;
     }
     const QModbusDataUnit::RegisterType table = registerTypeFor(point.storageType);
-    for (int index = 0; index < converted.registers.size(); ++index)
+    if (!m_store.write(point.slaveAddress, table, int(point.address), converted.registers))
     {
-        if (!m_store.writeOne(point.slaveAddress, table, int(point.address) + index, converted.registers.at(index)))
-        {
-            emit failed(QStringLiteral("写入寄存器失败"),
-                        QStringLiteral("从站 %1 地址 %2 未映射")
-                            .arg(point.slaveAddress)
-                            .arg(point.address + index));
-            return;
-        }
+        emit failed(QStringLiteral("写入寄存器失败"),
+                    QStringLiteral("从站 %1 起始地址 %2 的写入范围未完整映射")
+                        .arg(point.slaveAddress).arg(point.address));
+        return;
     }
     point.currentValue = value;
     m_points.insert(pointId, point);

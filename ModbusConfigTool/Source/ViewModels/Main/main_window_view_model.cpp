@@ -16,6 +16,8 @@ MainWindowViewModel::MainWindowViewModel(QObject *parent) : QObject(parent)
     m_registerService = new RegisterService(m_projectService);
     m_connectionService = new ConnectionService(m_projectService);
     m_runtimeService = new RuntimeService(this);
+    connect(m_projectService, &ProjectService::documentAboutToBeReplaced,
+            m_runtimeService, &RuntimeService::stopAll);
     connect(m_projectService, &ProjectService::documentChanged,
             this, &MainWindowViewModel::documentChanged);
     connect(m_projectService, &ProjectService::dirtyChanged,

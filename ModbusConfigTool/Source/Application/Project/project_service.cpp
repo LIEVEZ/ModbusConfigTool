@@ -23,6 +23,7 @@ QStringList ProjectService::recentFiles() const { return m_recentFiles; }
 
 void ProjectService::newProject()
 {
+    emit documentAboutToBeReplaced();
     m_document = ProjectFactory::createEmpty();
     m_filePath.clear();
     setDirty(false);
@@ -33,6 +34,7 @@ OperationResult ProjectService::open(const QString &path)
 {
     const ProjectLoadResult loaded = m_repository->load(path);
     if (!loaded.result.success) { return loaded.result; }
+    emit documentAboutToBeReplaced();
     m_document = loaded.document;
     m_filePath = path;
     // 旧工程可能仍是默认名“未命名工程”：打开时用文件名纠正显示/后续保存
@@ -111,7 +113,7 @@ void ProjectService::updateRuntimeValue(const QString &pointId,
 {
     for (RegisterPoint &point : m_document.registers)
     {
-        if (point.id == pointId)
+        if (point.id == pointId && point.dataType == value.dataType())
         {
             point.currentValue = value;
             // 仅标记脏，不发 documentChanged，避免整窗体重刷
@@ -140,7 +142,7 @@ void ProjectService::updateRuntimeValues(const QList<QPair<QString, RegisterValu
     for (RegisterPoint &point : m_document.registers)
     {
         const auto it = valueMap.constFind(point.id);
-        if (it == valueMap.cend())
+        if (it == valueMap.cend() || it.value().dataType() != point.dataType)
         {
             continue;
         }
